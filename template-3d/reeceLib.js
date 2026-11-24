@@ -1,66 +1,53 @@
-/**
- * @file reeceLib.js (3D)
- * My WebGL library for CS3110. 3D, solid colors.
- *
- * @author Reece Hutchison
- * @copyright 2026 Reece Hutchison
- * @license MIT
- */
-
-// ------------------------------------------------------------------------------------------
-// SHADERS
-// ------------------------------------------------------------------------------------------
-
-/**
- * Vertex shader: position = mvp matrix * point.
- * @type {string}
- */
 const VS_3D = `
   attribute vec4 a_Position;
+  attribute vec4 a_Normal;
   uniform mat4 u_MvpMatrix;
+  uniform mat4 u_ModelMatrix;
+  uniform mat4 u_NormalMatrix;
+  varying vec3 v_Position;
+  varying vec3 v_Normal;
   void main() {
     gl_Position = u_MvpMatrix * a_Position;
+    v_Position = vec3(u_ModelMatrix * a_Position);
+    v_Normal = vec3(u_NormalMatrix * a_Normal);
   }
 `
 
-/**
- * Fragment shader: one solid color.
- * @type {string}
- */
 const FS_3D = `
   precision mediump float;
   uniform vec4 u_FragColor;
+  uniform vec3 u_LightPosition;
+  uniform vec3 u_LightColor;
+  uniform vec3 u_AmbientLight;
+  varying vec3 v_Position;
+  varying vec3 v_Normal;
   void main() {
-    gl_FragColor = u_FragColor;
+    vec3 normal = normalize(v_Normal);
+    vec3 lightDirection = normalize(u_LightPosition - v_Position);
+    float nDotL = max(dot(lightDirection, normal), 0.0);
+    vec3 diffuse = u_LightColor * u_FragColor.rgb * nDotL;
+    vec3 ambient = u_AmbientLight * u_FragColor.rgb;
+    gl_FragColor = vec4(diffuse + ambient, u_FragColor.a);
   }
 `
 
-// ------------------------------------------------------------------------------------------
-// SETUP
-// ------------------------------------------------------------------------------------------
-
-/**
- * Get the canvas + gl and load the shaders.
- * @returns {{ canvas: HTMLCanvasElement, gl: WebGLRenderingContext }}
- */
 function setupWebGL() {
   const canvas = document.getElementById("webgl")
   if (canvas == null) { throw new Error("Couldn't get canvas") }
 
-  /** @type {WebGLRenderingContext} */
-  const gl = getWebGLContext(canvas)
+  const gl = getWebGLContext(canvas, false)
   if (gl == null) { throw new Error("Couldn't get gl context") }
 
   if (!initShaders(gl, VS_3D, FS_3D)) { throw new Error("Couldn't init shaders") }
+
+  setLight(gl, [0, 10, 10])
 
   return { canvas, gl }
 }
 
 /**
- * Get an attribute, throws if missing.
  * @param {WebGLRenderingContext} gl
  * @param {string} name e.g. "a_Position"
- * @returns {number}
  */
 function getAttrib(gl, name) {
   const slot = gl.getAttribLocation(gl.program, name)
@@ -69,10 +56,8 @@ function getAttrib(gl, name) {
 }
 
 /**
- * Get a uniform, throws if missing.
  * @param {WebGLRenderingContext} gl
  * @param {string} name e.g. "u_FragColor"
- * @returns {WebGLUniformLocation}
  */
 function getUniform(gl, name) {
   const location = gl.getUniformLocation(gl.program, name)
@@ -80,42 +65,57 @@ function getUniform(gl, name) {
   return location
 }
 
-// ------------------------------------------------------------------------------------------
-// SHAPES ON THE GPU
-// ------------------------------------------------------------------------------------------
+/**
+ * @param {WebGLRenderingContext} gl
+ * @param {number[]} position [x, y, z]
+ */
+function setLight(gl, position) {
+  gl.uniform3fv(getUniform(gl, "u_LightPosition"), position)
+  gl.uniform3f(getUniform(gl, "u_LightColor"), 1.0, 1.0, 1.0)
+  gl.uniform3f(getUniform(gl, "u_AmbientLight"), 0.3, 0.3, 0.3)
+}
 
 /**
- * Put a shape on the gpu. Call once at the start, not in draw.
- *   const ball = makeShape(gl, sphere(30))
  * @param {WebGLRenderingContext} gl
- * @param {{vertices: number[], indices: number[]}} shape
- * @returns {Object}
+ */
+function lightOff(gl) {
+  gl.uniform3f(getUniform(gl, "u_LightColor"), 0.0, 0.0, 0.0)
+  gl.uniform3f(getUniform(gl, "u_AmbientLight"), 1.0, 1.0, 1.0)
+}
+
+/**
+ * @param {WebGLRenderingContext} gl
+ * @param {number} type gl.ARRAY_BUFFER or gl.ELEMENT_ARRAY_BUFFER
+ * @param {Float32Array | Uint16Array} data
+ */
+function makeBuffer(gl, type, data) {
+  const buffer = gl.createBuffer()
+  if (!buffer) { throw new Error("Failed creating buffer") }
+  gl.bindBuffer(type, buffer)
+  gl.bufferData(type, data, gl.STATIC_DRAW)
+  return buffer
+}
+
+/**
+ * @param {WebGLRenderingContext} gl
+ * @param {{vertices: number[], normals: number[], indices: number[]}} shape
  */
 function makeShape(gl, shape) {
-  const buffer = gl.createBuffer()
-  if (!buffer) { throw new Error("Failed creating vertex buffer") }
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shape.vertices), gl.STATIC_DRAW)
-
-  const indexBuffer = gl.createBuffer()
-  if (!indexBuffer) { throw new Error("Failed creating index buffer") }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(shape.indices), gl.STATIC_DRAW)
-
   return {
-    buffer,
-    indexBuffer,
+    buffer: makeBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(shape.vertices)),
+    normalBuffer: makeBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(shape.normals)),
+    indexBuffer: makeBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(shape.indices)),
     n: shape.indices.length,
     a_Position: getAttrib(gl, "a_Position"),
+    a_Normal: getAttrib(gl, "a_Normal"),
     u_MvpMatrix: getUniform(gl, "u_MvpMatrix"),
+    u_ModelMatrix: getUniform(gl, "u_ModelMatrix"),
+    u_NormalMatrix: getUniform(gl, "u_NormalMatrix"),
     u_FragColor: getUniform(gl, "u_FragColor")
   }
 }
 
 /**
- * Draw one shape.
- *   model.setTranslate(0, 1, 0).scale(0.5, 0.5, 0.5)
- *   drawPart(gl, ball, vp, model, BLUE)
  * @param {WebGLRenderingContext} gl
  * @param {Object} shape from makeShape
  * @param {Matrix4} viewProj from viewProjMatrix
@@ -126,25 +126,26 @@ function drawPart(gl, shape, viewProj, model, color) {
   gl.bindBuffer(gl.ARRAY_BUFFER, shape.buffer)
   gl.vertexAttribPointer(shape.a_Position, 3, gl.FLOAT, false, 0, 0)
   gl.enableVertexAttribArray(shape.a_Position)
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, shape.normalBuffer)
+  gl.vertexAttribPointer(shape.a_Normal, 3, gl.FLOAT, false, 0, 0)
+  gl.enableVertexAttribArray(shape.a_Normal)
+
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shape.indexBuffer)
 
   const mvp = new Matrix4(viewProj).multiply(model)
+  const normalMatrix = new Matrix4().setInverseOf(model).transpose()
   gl.uniformMatrix4fv(shape.u_MvpMatrix, false, mvp.elements)
+  gl.uniformMatrix4fv(shape.u_ModelMatrix, false, model.elements)
+  gl.uniformMatrix4fv(shape.u_NormalMatrix, false, normalMatrix.elements)
   gl.uniform4fv(shape.u_FragColor, color)
 
   gl.drawElements(gl.TRIANGLES, shape.n, gl.UNSIGNED_SHORT, 0)
 }
 
-// ------------------------------------------------------------------------------------------
-// CAMERA
-// ------------------------------------------------------------------------------------------
-
 /**
- * Camera + lens as one matrix. Make once per frame.
- *   const cam = { eye: [0, 3, 10], at: [0, 0, 0], fov: 30, near: 1, far: 100 }
  * @param {WebGLRenderingContext} gl
  * @param {{eye: number[], at: number[], fov: number, near: number, far: number}} cam
- * @returns {Matrix4}
  */
 function viewProjMatrix(gl, cam) {
   const m = new Matrix4()
@@ -153,34 +154,28 @@ function viewProjMatrix(gl, cam) {
   return m
 }
 
-// ------------------------------------------------------------------------------------------
-// SHAPES (centred on 0, 0, 0, size -1 to 1)
-// ------------------------------------------------------------------------------------------
-
-/**
- * Cube.
- * @returns {{vertices: number[], indices: number[]}}
- */
 function cube() {
   const vertices = [
      1,  1,  1,   -1,  1,  1,   -1, -1,  1,    1, -1,  1,
-     1, -1, -1,    1,  1, -1,   -1,  1, -1,   -1, -1, -1
+     1,  1,  1,    1, -1,  1,    1, -1, -1,    1,  1, -1,
+     1,  1,  1,    1,  1, -1,   -1,  1, -1,   -1,  1,  1,
+    -1,  1,  1,   -1,  1, -1,   -1, -1, -1,   -1, -1,  1,
+    -1, -1, -1,    1, -1, -1,    1, -1,  1,   -1, -1,  1,
+     1, -1, -1,   -1, -1, -1,   -1,  1, -1,    1,  1, -1
   ]
-  const indices = [
-    0, 3, 4,   0, 4, 5,
-    0, 5, 6,   0, 6, 1,
-    1, 6, 7,   1, 7, 2,
-    7, 4, 3,   7, 3, 2,
-    4, 7, 6,   4, 6, 5,
-    0, 1, 2,   0, 2, 3
-  ]
-  return { vertices, indices }
+  const faces = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]]
+  const normals = []
+  const indices = []
+  for (let f = 0; f < 6; f++) {
+    normals.push(...faces[f], ...faces[f], ...faces[f], ...faces[f])
+    const p = 4 * f
+    indices.push(p, p + 1, p + 2,   p, p + 2, p + 3)
+  }
+  return { vertices, normals, indices }
 }
 
 /**
- * Sphere.
  * @param {number} n slices (30 = smooth)
- * @returns {{vertices: number[], indices: number[]}}
  */
 function sphere(n) {
   const vertices = []
@@ -199,58 +194,72 @@ function sphere(n) {
       indices.push(p, below, p + 1,   p + 1, below, below + 1)
     }
   }
-  return { vertices, indices }
+  return { vertices, normals: vertices, indices }
 }
 
 /**
- * Cylinder, standing up on y.
  * @param {number} n slices (30 = smooth)
- * @returns {{vertices: number[], indices: number[]}}
  */
 function cylinder(n) {
-  const vertices = [0, -1, 0,   0, 1, 0]
+  const vertices = []
+  const normals = []
   const indices = []
   for (let k = 0; k <= n; k++) {
     const angle = 2 * Math.PI * k / n
     const x = Math.cos(angle)
     const z = Math.sin(angle)
     vertices.push(x, -1, z,   x, 1, z)
+    normals.push(x, 0, z,   x, 0, z)
   }
   for (let k = 0; k < n; k++) {
-    const bottom = 2 + 2 * k
-    const top = bottom + 1
-    const nextBottom = bottom + 2
-    const nextTop = bottom + 3
-    indices.push(bottom, top, nextBottom,   nextBottom, top, nextTop)
-    indices.push(0, bottom, nextBottom)
-    indices.push(1, top, nextTop)
+    const p = 2 * k
+    indices.push(p, p + 1, p + 2,   p + 2, p + 1, p + 3)
   }
-  return { vertices, indices }
+  for (const y of [-1, 1]) {
+    const centre = vertices.length / 3
+    vertices.push(0, y, 0)
+    normals.push(0, y, 0)
+    for (let k = 0; k <= n; k++) {
+      const angle = 2 * Math.PI * k / n
+      vertices.push(Math.cos(angle), y, Math.sin(angle))
+      normals.push(0, y, 0)
+    }
+    for (let k = 0; k < n; k++) {
+      indices.push(centre, centre + 1 + k, centre + 2 + k)
+    }
+  }
+  return { vertices, normals, indices }
 }
 
 /**
- * Cone, tip pointing up.
  * @param {number} n slices (30 = smooth)
- * @returns {{vertices: number[], indices: number[]}}
  */
 function cone(n) {
-  const vertices = [0, -1, 0,   0, 1, 0]
+  const vertices = []
+  const normals = []
   const indices = []
+  for (let k = 0; k < n; k++) {
+    const a = 2 * Math.PI * k / n
+    const b = 2 * Math.PI * (k + 1) / n
+    const mid = (a + b) / 2
+    const p = vertices.length / 3
+    vertices.push(Math.cos(a), -1, Math.sin(a),   Math.cos(b), -1, Math.sin(b),   0, 1, 0)
+    normals.push(2 * Math.cos(a), 1, 2 * Math.sin(a),   2 * Math.cos(b), 1, 2 * Math.sin(b),   2 * Math.cos(mid), 1, 2 * Math.sin(mid))
+    indices.push(p, p + 1, p + 2)
+  }
+  const centre = vertices.length / 3
+  vertices.push(0, -1, 0)
+  normals.push(0, -1, 0)
   for (let k = 0; k <= n; k++) {
     const angle = 2 * Math.PI * k / n
     vertices.push(Math.cos(angle), -1, Math.sin(angle))
+    normals.push(0, -1, 0)
   }
   for (let k = 0; k < n; k++) {
-    const p = 2 + k
-    indices.push(1, p, p + 1)
-    indices.push(0, p, p + 1)
+    indices.push(centre, centre + 1 + k, centre + 2 + k)
   }
-  return { vertices, indices }
+  return { vertices, normals, indices }
 }
-
-// ------------------------------------------------------------------------------------------
-// COLORS (r, g, b, a from 0 to 1)
-// ------------------------------------------------------------------------------------------
 
 const RED     = [1.0, 0.0, 0.0, 1.0]
 const GREEN   = [0.0, 1.0, 0.0, 1.0]

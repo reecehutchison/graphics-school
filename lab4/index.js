@@ -7,10 +7,13 @@ function main() {
   const pentagon = makeShape(gl, cylinder(5))
   const tri = makeShape(gl, {
     vertices: [0, 1, 0,   -1, -1, 0,   1, -1, 0],
+    normals: [0, 0, 1,   0, 0, 1,   0, 0, 1],
     indices: [0, 1, 2]
   })
 
   const cam = { eye: [0, 2, 10], at: [0, 0, 0], yaw: 0, fov: 90, near: 1, far: 100 }
+  setLight(gl, [0, 10, 10])
+  // lightOff(gl)
 
   const LIGHTBLUE = [0.45, 0.95, 1.0, 1.0]
   const BROWN = [0.55, 0.35, 0.15, 1.0]
@@ -27,6 +30,9 @@ function main() {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     cam.at = [cam.eye[0] + Math.sin(cam.yaw), cam.eye[1] - 0.2, cam.eye[2] - Math.cos(cam.yaw)]
     const vp = viewProjMatrix(gl, cam)
+
+    model.setTranslate(0, 10, 10).scale(0.5, 0.5, 0.5)
+    drawPart(gl, ball, vp, model, YELLOW)
 
     model.setTranslate(0, -1, 0).scale(100, 0.01, 100)
     drawPart(gl, box, vp, model, GREEN)
@@ -116,12 +122,12 @@ function main() {
     model.setTranslate(charX - 3.5, 3, charZ + 1.2).rotate(90, 1, 0, 0).scale(0.8, 0.1, 0.8)
     drawPart(gl, tube, vp, model, RED)
 
-    for (const z of [charZ + 4, charZ + 1]) {
-      model.setTranslate(charX - 3.5, 3, z).rotate(-18, 0, 0, 1).rotate(90, 1, 0, 0).scale(0.3, 0.1, 0.3)
+    for (const turn of [0, 180]) {
+      model.setTranslate(charX - 3.5, 3, charZ + 2.5).rotate(turn, 0, 1, 0).translate(0, 0, 1.5).rotate(-18, 0, 0, 1).rotate(90, 1, 0, 0).scale(0.3, 0.1, 0.3)
       drawPart(gl, pentagon, vp, model, YELLOW)
 
       for (let i = 0; i < 5; i++) {
-        model.setTranslate(charX - 3.5, 3, z).rotate(i * 72, 0, 0, 1).translate(0, 0.4, 0).scale(0.2, 0.2, 1)
+        model.setTranslate(charX - 3.5, 3, charZ + 2.5).rotate(turn, 0, 1, 0).translate(0, 0, 1.5).rotate(i * 72, 0, 0, 1).translate(0, 0.4, 0).scale(0.2, 0.2, 1)
         drawPart(gl, tri, vp, model, YELLOW)
       }
     }
