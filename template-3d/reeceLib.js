@@ -284,20 +284,6 @@ function isPowerOf2(value) {
 }
 
 /**
- * @param {WebGLRenderingContext} gl
- * @param {number} size pixels (power of 2)
- * @param {(ctx: CanvasRenderingContext2D, size: number) => void} paintFn draw on it like a normal 2D canvas
- * @param {number} [wrap]
- */
-function canvasTexture(gl, size, paintFn, wrap) {
-  const canvas = document.createElement("canvas")
-  canvas.width = size
-  canvas.height = size
-  paintFn(canvas.getContext("2d"), size)
-  return makeTexture(gl, canvas, wrap)
-}
-
-/**
  * @param {{vertices: number[]}} shape
  * @param {(x: number, y: number, z: number) => number[]} colorAt [r, g, b, a] for a vertex at x, y, z
  */

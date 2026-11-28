@@ -18,15 +18,6 @@ async function main() {
     loadTexture(gl, "resources/yellowflower.jpg"),
     loadTexture(gl, "resources/orange.jpg")
   ])
-  const checker = canvasTexture(gl, 256, (ctx, size) => {
-    const square = size / 8
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        ctx.fillStyle = (row + col) % 2 == 0 ? "#eeeeee" : "#333333"
-        ctx.fillRect(col * square, row * square, square, square)
-      }
-    }
-  })
 
   // 3. camera: the keys change these, then draw() again
   //   yaw = which way the camera faces (0 = looking down -z, into the screen), at gets worked out from it
@@ -46,7 +37,7 @@ async function main() {
     const vp = viewProjMatrix(gl, cam)
 
     model.setTranslate(0, -1, -1.5).scale(6, 0.01, 4)
-    drawPart(gl, box, vp, model, checker)
+    drawPart(gl, box, vp, model, GREY)
 
     model.setTranslate(-3, 0, 0).scale(0.6, 0.6, 0.6)
     drawPart(gl, box, vp, model, RED)
