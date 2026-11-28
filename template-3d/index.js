@@ -9,8 +9,24 @@ async function main() {
   const ball = makeShape(gl, sphere(30))
   const tube = makeShape(gl, cylinder(30))
   const pointy = makeShape(gl, cone(30))
-  const fadeBall = makeShape(gl, paint(sphere(30), (_, y) => mix(BLUE, RED, (y + 1) / 2)))
-  const rainbowBox = makeShape(gl, paint(cube(), (x, y, z) => [(x + 1) / 2, (y + 1) / 2, (z + 1) / 2, 1]))
+  const fadeSphere = sphere(30)
+  fadeSphere.colors = []
+  for (let i = 0; i < fadeSphere.vertices.length; i += 3) {
+    const t = (fadeSphere.vertices[i + 1] + 1) / 2
+    fadeSphere.colors.push(t, 0, 1 - t, 1)
+  }
+  const fadeBall = makeShape(gl, fadeSphere)
+  const rainbowBox = makeShape(gl, {
+    ...cube(),
+    colors: [
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE,
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE,
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE,
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE,
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE,
+      ...RED, ...BLUE, ...YELLOW, ...PURPLE
+    ]
+  })
   const gem = makeShape(gl, {
     vertices: [
       0,  1,  0,    1,  0,  0,    0,  0,  1,

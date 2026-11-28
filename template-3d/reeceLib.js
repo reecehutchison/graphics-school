@@ -284,27 +284,6 @@ function isPowerOf2(value) {
 }
 
 /**
- * @param {{vertices: number[]}} shape
- * @param {(x: number, y: number, z: number) => number[]} colorAt [r, g, b, a] for a vertex at x, y, z
- */
-function paint(shape, colorAt) {
-  const colors = []
-  for (let i = 0; i < shape.vertices.length; i += 3) {
-    colors.push(...colorAt(shape.vertices[i], shape.vertices[i + 1], shape.vertices[i + 2]))
-  }
-  return { ...shape, colors }
-}
-
-/**
- * @param {number[]} a color at t = 0
- * @param {number[]} b color at t = 1
- * @param {number} t 0..1
- */
-function mix(a, b, t) {
-  return a.map((value, i) => value + (b[i] - value) * t)
-}
-
-/**
  * @param {WebGLRenderingContext} gl
  * @param {{eye: number[], at: number[], fov: number, near: number, far: number}} cam
  */
