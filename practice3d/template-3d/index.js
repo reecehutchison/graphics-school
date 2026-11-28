@@ -1,6 +1,8 @@
 async function main() {
   // 1. setup: canvas + gl + the 3D shaders
   const { gl } = setupWebGL()
+  // lightOff(gl)
+  // setLight(gl, [0, 10, 10])
 
   // 2. shapes onto the gpu ONCE: all fit in -1..1 around 0, 0, 0 (scale = radius / half the size)
   const box = makeShape(gl, cube())
@@ -9,6 +11,38 @@ async function main() {
   const pointy = makeShape(gl, cone(30))
   const fadeBall = makeShape(gl, paint(sphere(30), (_, y) => mix(BLUE, RED, (y + 1) / 2)))
   const rainbowBox = makeShape(gl, paint(cube(), (x, y, z) => [(x + 1) / 2, (y + 1) / 2, (z + 1) / 2, 1]))
+  const gem = makeShape(gl, {
+    vertices: [
+      0,  1,  0,    1,  0,  0,    0,  0,  1,
+      0,  1,  0,    0,  0,  1,   -1,  0,  0,
+      0,  1,  0,   -1,  0,  0,    0,  0, -1,
+      0,  1,  0,    0,  0, -1,    1,  0,  0,
+      0, -1,  0,    0,  0,  1,    1,  0,  0,
+      0, -1,  0,   -1,  0,  0,    0,  0,  1,
+      0, -1,  0,    0,  0, -1,   -1,  0,  0,
+      0, -1,  0,    1,  0,  0,    0,  0, -1
+    ],
+    normals: [
+       1,  1,  1,    1,  1,  1,    1,  1,  1,
+      -1,  1,  1,   -1,  1,  1,   -1,  1,  1,
+      -1,  1, -1,   -1,  1, -1,   -1,  1, -1,
+       1,  1, -1,    1,  1, -1,    1,  1, -1,
+       1, -1,  1,    1, -1,  1,    1, -1,  1,
+      -1, -1,  1,   -1, -1,  1,   -1, -1,  1,
+      -1, -1, -1,   -1, -1, -1,   -1, -1, -1,
+       1, -1, -1,    1, -1, -1,    1, -1, -1
+    ],
+    indices: [
+       0,  1,  2,
+       3,  4,  5,
+       6,  7,  8,
+       9, 10, 11,
+      12, 13, 14,
+      15, 16, 17,
+      18, 19, 20,
+      21, 22, 23
+    ]
+  })
 
   const [sky, blue, pink, red, yellow, orange] = await Promise.all([
     loadTexture(gl, "resources/sky.jpg"),
@@ -62,6 +96,9 @@ async function main() {
 
     model.setTranslate(3, 0, -3).scale(0.6, 0.9, 0.6)
     drawPart(gl, pointy, vp, model, [pink, YELLOW])
+
+    model.setTranslate(0, 1.6, -1.5).scale(0.4, 0.7, 0.4)
+    drawPart(gl, gem, vp, model, CYAN)
   }
 
   // 6. keys: change the camera, then redraw

@@ -1,17 +1,30 @@
 async function main() {
   const { gl } = setupWebGL()
+  // lightOff(gl)
 
   const box = makeShape(gl, cube())
-  
-  
+  const pyramid = makeShape(gl, {
+    vertices: [
+      1, 0, 1,   1, 0, -1,   -1, 0, -1,
+      -1, 0, 1,  0, 1, 0
+    ],
+    normals: [
+      1, 0, 1,   1, 0, -1,   -1, 0, -1,
+      -1, 0, 1,   0, 1, 0
+    ],
+    indices: [
+      0, 2, 1,   2, 0, 3,   0, 1, 4,
+      1, 2, 4,   2, 3, 4,   3, 0, 4
+    ]
+  })
 
-  
   const cam = { eye: [0, 2, 10], at: [0, 0, 0], yaw: 0, fov: 30, near: 1, far: 30 }
 
   gl.clearColor(0.45, 0.95, 1.0, 1.0)
   gl.enable(gl.DEPTH_TEST)
 
   const model = new Matrix4()
+  
   let spin = 0
 
   function draw() {
@@ -21,9 +34,9 @@ async function main() {
 
     model.setTranslate(0, -1, -1.5).scale(6, 0.01, 4)
     drawPart(gl, box, vp, model, GREY)
-
-    model.setTranslate(-3, 0, 0).scale(0.6, 0.6, 0.6)
-    drawPart(gl, box, vp, model, RED)
+    
+    model.setTranslate(1, -1, -1).rotate(spin, 0, 1, 0)
+    drawPart(gl, pyramid, vp, model, RED)
 
   }
   
@@ -53,8 +66,9 @@ async function main() {
     if (key.startsWith("arrow")) { ev.preventDefault() }
   }
 
+
   function tick() {
-    spin = (spin + 0.1) % 360
+    spin = (spin + 0.5) % 360
     draw()
     requestAnimationFrame(tick)
   }
