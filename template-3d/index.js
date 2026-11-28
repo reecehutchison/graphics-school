@@ -1,4 +1,4 @@
-function main() {
+async function main() {
   // 1. setup: canvas + gl + the 3D shaders
   const { gl } = setupWebGL()
 
@@ -7,6 +7,26 @@ function main() {
   const ball = makeShape(gl, sphere(30))
   const tube = makeShape(gl, cylinder(30))
   const pointy = makeShape(gl, cone(30))
+  const fadeBall = makeShape(gl, paint(sphere(30), (_, y) => mix(BLUE, RED, (y + 1) / 2)))
+  const rainbowBox = makeShape(gl, paint(cube(), (x, y, z) => [(x + 1) / 2, (y + 1) / 2, (z + 1) / 2, 1]))
+
+  const [sky, blue, pink, red, yellow, orange] = await Promise.all([
+    loadTexture(gl, "resources/sky.jpg"),
+    loadTexture(gl, "resources/blueflower.jpg"),
+    loadTexture(gl, "resources/pinkflower.jpg"),
+    loadTexture(gl, "resources/redflower.jpg"),
+    loadTexture(gl, "resources/yellowflower.jpg"),
+    loadTexture(gl, "resources/orange.jpg")
+  ])
+  const checker = canvasTexture(gl, 256, (ctx, size) => {
+    const square = size / 8
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        ctx.fillStyle = (row + col) % 2 == 0 ? "#eeeeee" : "#333333"
+        ctx.fillRect(col * square, row * square, square, square)
+      }
+    }
+  })
 
   // 3. camera: the keys change these, then draw() again
   //   yaw = which way the camera faces (0 = looking down -z, into the screen), at gets worked out from it
@@ -17,6 +37,7 @@ function main() {
   gl.enable(gl.DEPTH_TEST)
 
   const model = new Matrix4()
+  let spin = 0
 
   // 5. draw the whole scene, call again whenever something changes
   function draw() {
@@ -24,20 +45,32 @@ function main() {
     cam.at = [cam.eye[0] + Math.sin(cam.yaw), cam.eye[1] - 0.2, cam.eye[2] - Math.cos(cam.yaw)]
     const vp = viewProjMatrix(gl, cam)
 
-    model.setTranslate(0, -1, 0).scale(10, 0.01, 10)
-    drawPart(gl, box, vp, model, GREEN)
+    model.setTranslate(0, -1, -1.5).scale(6, 0.01, 4)
+    drawPart(gl, box, vp, model, checker)
 
-    model.setTranslate(-3, 0, 0).scale(0.7, 0.7, 0.7)
+    model.setTranslate(-3, 0, 0).scale(0.6, 0.6, 0.6)
     drawPart(gl, box, vp, model, RED)
 
-    model.setTranslate(-1, 0, 0).scale(0.8, 0.8, 0.8)
-    drawPart(gl, ball, vp, model, BLUE)
+    model.setTranslate(-1, 0, 0).scale(0.7, 0.7, 0.7)
+    drawPart(gl, fadeBall, vp, model)
 
-    model.setTranslate(1, 0, 0).scale(0.5, 1, 0.5)
-    drawPart(gl, tube, vp, model, ORANGE)
+    model.setTranslate(1, 0, 0).scale(0.7, 0.7, 0.7)
+    drawPart(gl, ball, vp, model, sky)
 
-    model.setTranslate(3, 0, 0).scale(0.6, 1, 0.6)
-    drawPart(gl, pointy, vp, model, YELLOW)
+    model.setTranslate(3, 0, 0).scale(0.5, 0.8, 0.5)
+    drawPart(gl, tube, vp, model, [orange, GREY, GREY])
+
+    model.setTranslate(-3, 0, -3).rotate(spin, 0, 1, 0).scale(0.6, 0.6, 0.6)
+    drawPart(gl, box, vp, model, [blue, pink, red, yellow, orange, sky])
+
+    model.setTranslate(-1, 0, -3).rotate(30, 1, 1, 0).scale(0.6, 0.6, 0.6)
+    drawPart(gl, box, vp, model, [RED, GREEN, WHITE, YELLOW, BLUE, ORANGE])
+
+    model.setTranslate(1, 0, -3).rotate(30, 1, 1, 0).scale(0.6, 0.6, 0.6)
+    drawPart(gl, rainbowBox, vp, model)
+
+    model.setTranslate(3, 0, -3).scale(0.6, 0.9, 0.6)
+    drawPart(gl, pointy, vp, model, [pink, YELLOW])
   }
 
   // 6. keys: change the camera, then redraw
@@ -67,8 +100,12 @@ function main() {
     if (key == "g") { cam.far += 2 }
 
     if (key.startsWith("arrow")) { ev.preventDefault() }
-    draw()
   }
 
-  draw()
+  function tick() {
+    spin = (spin + 0.1) % 360
+    draw()
+    requestAnimationFrame(tick)
+  }
+  tick()
 }
