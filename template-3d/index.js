@@ -2,7 +2,8 @@ async function main() {
   // 1. setup: canvas + gl + the 3D shaders
   const { gl } = setupWebGL()
   // lightOff(gl)
-  // setLight(gl, [0, 10, 10])
+  addLight(gl, [0, 10, 10], WHITE)
+  addLight(gl, [-4, 1, 3], MAGENTA)
 
   // 2. shapes onto the gpu ONCE: all fit in -1..1 around 0, 0, 0 (scale = radius / half the size)
   const box = makeShape(gl, cube())
@@ -87,16 +88,16 @@ async function main() {
     const vp = viewProjMatrix(gl, cam)
 
     model.setTranslate(0, -1, -1.5).scale(6, 0.01, 4)
-    drawPart(gl, box, vp, model, GREY)
+    drawPart(gl, box, vp, model, GREY, 0)
 
     model.setTranslate(-3, 0, 0).scale(0.6, 0.6, 0.6)
     drawPart(gl, box, vp, model, RED)
 
     model.setTranslate(-1, 0, 0).scale(0.7, 0.7, 0.7)
-    drawPart(gl, fadeBall, vp, model)
+    drawPart(gl, fadeBall, vp, model, undefined, 0)
 
     model.setTranslate(1, 0, 0).scale(0.7, 0.7, 0.7)
-    drawPart(gl, ball, vp, model, sky)
+    drawPart(gl, ball, vp, model, sky, 100)
 
     model.setTranslate(3, 0, 0).scale(0.5, 0.8, 0.5)
     drawPart(gl, tube, vp, model, [orange, GREY, GREY])

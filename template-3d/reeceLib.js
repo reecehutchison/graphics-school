@@ -19,11 +19,16 @@ const VS_3D = `
   }
 `
 
+const MAX_LIGHTS = 8
+
 const FS_3D = `
   precision mediump float;
-  uniform vec3 u_LightPosition;
-  uniform vec3 u_LightColor;
+  uniform int u_NumLights;
+  uniform vec3 u_LightPositions[${MAX_LIGHTS}];
+  uniform vec3 u_LightColors[${MAX_LIGHTS}];
   uniform vec3 u_AmbientLight;
+  uniform vec3 u_EyePosition;
+  uniform float u_Shininess;
   uniform bool u_UseTexture;
   uniform sampler2D u_Sampler;
   varying vec3 v_Position;
@@ -33,11 +38,21 @@ const FS_3D = `
   void main() {
     vec4 base = u_UseTexture ? texture2D(u_Sampler, v_TexCoord) : v_Color;
     vec3 normal = normalize(v_Normal);
-    vec3 lightDirection = normalize(u_LightPosition - v_Position);
-    float nDotL = max(dot(lightDirection, normal), 0.0);
-    vec3 diffuse = u_LightColor * base.rgb * nDotL;
-    vec3 ambient = u_AmbientLight * base.rgb;
-    gl_FragColor = vec4(diffuse + ambient, base.a);
+    vec3 toEye = normalize(u_EyePosition - v_Position);
+    vec3 color = u_AmbientLight * base.rgb;
+    for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+      if (i >= u_NumLights) { break; }
+      vec3 toLight = normalize(u_LightPositions[i] - v_Position);
+      float nDotL = max(dot(toLight, normal), 0.0);
+      vec3 diffuse = base.rgb * nDotL;
+      vec3 specular = vec3(0.0);
+      if (u_Shininess > 0.0 && nDotL > 0.0) {
+        vec3 reflected = reflect(-toLight, normal);
+        specular = vec3(pow(max(dot(reflected, toEye), 0.0), u_Shininess));
+      }
+      color += u_LightColors[i] * (diffuse + specular);
+    }
+    gl_FragColor = vec4(color, base.a);
   }
 `
 
@@ -59,11 +74,18 @@ function setupWebGL() {
     u_ModelMatrix: getUniform(gl, "u_ModelMatrix"),
     u_NormalMatrix: getUniform(gl, "u_NormalMatrix"),
     u_UseTexture: getUniform(gl, "u_UseTexture"),
-    u_Sampler: getUniform(gl, "u_Sampler")
+    u_Sampler: getUniform(gl, "u_Sampler"),
+    u_NumLights: getUniform(gl, "u_NumLights"),
+    u_LightPositions: getUniform(gl, "u_LightPositions"),
+    u_LightColors: getUniform(gl, "u_LightColors"),
+    u_AmbientLight: getUniform(gl, "u_AmbientLight"),
+    u_EyePosition: getUniform(gl, "u_EyePosition"),
+    u_Shininess: getUniform(gl, "u_Shininess")
   }
   gl.uniform1i(gl.loc.u_Sampler, 0)
 
-  setLight(gl, [0, 10, 10])
+  gl.lights = []
+  gl.lightsOff = false
 
   return { canvas, gl }
 }
@@ -91,19 +113,38 @@ function getUniform(gl, name) {
 /**
  * @param {WebGLRenderingContext} gl
  * @param {number[]} position [x, y, z]
+ * @param {number[]} color e.g. WHITE, RED
+ * @returns {{position: number[], color: number[]}} change .position / .color any time
  */
-function setLight(gl, position) {
-  gl.uniform3fv(getUniform(gl, "u_LightPosition"), position)
-  gl.uniform3f(getUniform(gl, "u_LightColor"), 1.0, 1.0, 1.0)
-  gl.uniform3f(getUniform(gl, "u_AmbientLight"), 0.3, 0.3, 0.3)
+function addLight(gl, position, color) {
+  if (gl.lights.length >= MAX_LIGHTS) { throw new Error(`Only ${MAX_LIGHTS} lights allowed`) }
+  const light = { position, color }
+  gl.lights.push(light)
+  return light
 }
 
 /**
  * @param {WebGLRenderingContext} gl
  */
 function lightOff(gl) {
-  gl.uniform3f(getUniform(gl, "u_LightColor"), 0.0, 0.0, 0.0)
-  gl.uniform3f(getUniform(gl, "u_AmbientLight"), 1.0, 1.0, 1.0)
+  gl.lightsOff = true
+}
+
+/**
+ * @param {WebGLRenderingContext} gl
+ * @param {number[]} eye camera position
+ */
+function sendLights(gl, eye) {
+  const { u_NumLights, u_LightPositions, u_LightColors, u_AmbientLight, u_EyePosition } = gl.loc
+  const positions = gl.lights.flatMap((light) => light.position.slice(0, 3))
+  const colors = gl.lights.flatMap((light) => light.color.slice(0, 3))
+  gl.uniform1i(u_NumLights, gl.lightsOff ? 0 : gl.lights.length)
+  if (gl.lights.length > 0) {
+    gl.uniform3fv(u_LightPositions, positions)
+    gl.uniform3fv(u_LightColors, colors)
+  }
+  gl.uniform3fv(u_AmbientLight, gl.lightsOff ? [1, 1, 1] : [0.3, 0.3, 0.3])
+  gl.uniform3fv(u_EyePosition, eye)
 }
 
 /**
@@ -206,9 +247,11 @@ function setLook(gl, shape, look) {
  * @param {Matrix4} model translate / rotate / scale
  * @param {number[] | WebGLTexture | Array<number[] | WebGLTexture> | undefined} look
  *   color [r, g, b, a] | texture | one color/texture per face | nothing = the shape's own colors (gradient)
+ * @param {number} [shininess] bigger = smaller, sharper highlight   0 = matte (no highlight)
  */
-function drawPart(gl, shape, viewProj, model, look) {
-  const { a_Position, a_Normal, u_MvpMatrix, u_ModelMatrix, u_NormalMatrix } = gl.loc
+function drawPart(gl, shape, viewProj, model, look, shininess = 32) {
+  const { a_Position, a_Normal, u_MvpMatrix, u_ModelMatrix, u_NormalMatrix, u_Shininess } = gl.loc
+  gl.uniform1f(u_Shininess, shininess)
 
   bindAttrib(gl, a_Position, shape.positionBuffer, 3)
   bindAttrib(gl, a_Normal, shape.normalBuffer, 3)
@@ -288,6 +331,7 @@ function isPowerOf2(value) {
  * @param {{eye: number[], at: number[], fov: number, near: number, far: number}} cam
  */
 function viewProjMatrix(gl, cam) {
+  sendLights(gl, cam.eye)
   const m = new Matrix4()
   m.setPerspective(cam.fov, gl.canvas.width / gl.canvas.height, cam.near, cam.far)
   m.lookAt(...cam.eye, ...cam.at, 0, 1, 0)
