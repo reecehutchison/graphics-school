@@ -25,18 +25,46 @@ async function main() {
 
   const model = new Matrix4()
 
-  const redBall = new Ball(-5, -8, 5)
-  redBall.vel[X] = 0.2
-  redBall.vel[Z] = 0.15
+  const redBall = new Ball(1, -2, 0)
+
+  const lowerArmColliders = [
+    { type: "sphere", along: 0.5, pos: [0, 0, 0], radius: 0.4 },
+    { type: "sphere", along: 1.5, pos: [0, 0, 0], radius: 0.4 },
+    { type: "sphere", along: 2.5, pos: [0, 0, 0], radius: 0.4 },
+    { type: "sphere", along: 3.5, pos: [0, 0, 0], radius: 0.4 }
+  ]
+
+  const upperArmColliders = [
+    { type: "sphere", along: 0.2, pos: [0, 0, 0], radius: 0.35 },
+    { type: "sphere", along: 1.0, pos: [0, 0, 0], radius: 0.3 },
+    { type: "sphere", along: 1.8, pos: [0, 0, 0], radius: 0.3 },
+    { type: "sphere", along: 2.6, pos: [0, 0, 0], radius: 0.3 },
+    { type: "sphere", along: 3.12, pos: [0, 0, 0], radius: 0.5 }
+  ]
 
   const colliders = [
-    { axis: Y, value: -15, stay: "above" },
-    { axis: Y, value: 15, stay: "below" },
-    { axis: X, value: -15, stay: "above" },
-    { axis: X, value: 15, stay: "below" },
-    { axis: Z, value: -15, stay: "above" },
-    { axis: Z, value: 15, stay: "below" }
+    { type: "plane", axis: Y, value: -15, stay: "above" },
+    { type: "plane", axis: Y, value: 15, stay: "below" },
+    { type: "plane", axis: X, value: -15, stay: "above" },
+    { type: "plane", axis: X, value: 15, stay: "below" },
+    { type: "plane", axis: Z, value: -15, stay: "above" },
+    { type: "plane", axis: Z, value: 15, stay: "below" },
+    { type: "sphere", pos: [0, -15, 0], radius: 1.5 },
+    ...lowerArmColliders,
+    ...upperArmColliders
   ]
+
+  function updateCraneColliders() {
+    const m = new Matrix4()
+    for (const s of lowerArmColliders) {
+      m.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, s.along, 0)
+      s.pos = [m.elements[12], m.elements[13], m.elements[14]]
+    }
+    for (const s of upperArmColliders) {
+      m.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, 4, 0).rotate(elbowAngle, 0, 0, 1).translate(0, s.along, 0)
+      s.pos = [m.elements[12], m.elements[13], m.elements[14]]
+    }
+  }
 
   function draw() {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -139,6 +167,7 @@ async function main() {
   }
 
   function tick() {
+    updateCraneColliders()
     simulateFrame([redBall], colliders)
     draw()
     requestAnimationFrame(tick)
@@ -184,18 +213,44 @@ function simulateFrame(balls, colliders) {
 
  /**
    * @param {Ball} ball
-   * @param {{axis: number, value: number, stay: "above" | "below"}[]} colliders
+   * @param {Object[]} colliders
    */
 function checkCollisions(ball, colliders) {
   for (const c of colliders) {
-    const a = c.axis
-    if (c.stay == "above" && ball.pos[a] - 0.5 <= c.value) {
-      ball.pos[a] = c.value + 0.5
-      ball.vel[a] *= -0.8
+    if (c.type == "plane") {
+      const a = c.axis
+      if (c.stay == "above" && ball.pos[a] - 0.5 <= c.value) {
+        ball.pos[a] = c.value + 0.5
+        ball.vel[a] *= -0.8
+      }
+      if (c.stay == "below" && ball.pos[a] + 0.5 >= c.value) {
+        ball.pos[a] = c.value - 0.5
+        ball.vel[a] *= -0.8
+      }
     }
-    if (c.stay == "below" && ball.pos[a] + 0.5 >= c.value) {
-      ball.pos[a] = c.value - 0.5
-      ball.vel[a] *= -0.8
+
+    if (c.type == "sphere") {
+      // check if touch
+      const d = [ball.pos[X] - c.pos[X], ball.pos[Y] - c.pos[Y], ball.pos[Z] - c.pos[Z]] 
+      const dist = Math.hypot(d[X], d[Y], d[Z]) 
+      const minDist = 0.5 + c.radius
+
+      if (dist < minDist && dist > 0) {
+        // snap ball outside sphere
+        const n = [d[X] / dist, d[Y] / dist, d[Z] / dist]
+
+        for (let a = 0; a < 3; a++) {
+          ball.pos[a] = c.pos[a] + n[a] * minDist
+        }
+
+        // bounce off
+        const vDotN = ball.vel[X] * n[X] + ball.vel[Y] * n[Y] + ball.vel[Z] * n[Z]
+        if (vDotN < 0) {
+          for (let a = 0; a < 3; a++) {
+            ball.vel[a] -= 1.8 * vDotN * n[a]
+          }
+        }
+      }
     }
   }
 }
