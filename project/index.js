@@ -12,11 +12,19 @@ async function main() {
   const box = makeShape(gl, cube())
   const tube = makeShape(gl, cylinder(30))
   const ball = makeShape(gl, sphere(30))
+  const fadeSphere = sphere(30)
+  fadeSphere.colors = []
+  for (let i = 0; i < fadeSphere.vertices.length; i += 3) {
+    const t = (fadeSphere.vertices[i + 1] + 1) / 2
+    fadeSphere.colors.push(t, 1 - t, 0.5, 1)
+  }
+  const fadeBall = makeShape(gl, fadeSphere)
 
-  // const [sky, blue, pink, red, yellow, orange] = await Promise.all([
-  //   loadTexture(gl, "resources/sky.jpg"),
-  //   loadTexture(gl, "resources/blueflower.jpg")
-  // ])
+
+  const [sky, blue] = await Promise.all([
+    loadTexture(gl, "resources/sky.jpg"),
+    loadTexture(gl, "resources/blueflower.jpg")
+  ])
 
   const cam = { eye: [13, 11, 13], at: [0, 0, 0], yaw: -0.785, fov: 60, near: 0.1, far: 50, pitch: 1.38 }
 
@@ -27,7 +35,9 @@ async function main() {
 
   // balls
   const redBall = new Ball(1, -2, 0)
-  const balls = [redBall]
+  const skyBall = new Ball(-4, -4, 3)
+  const gradBall = new Ball(3, 4, 5)
+  const balls = [redBall, skyBall, gradBall]
 
   const magnet = [-0.45, -7.3, 0]
 
@@ -121,6 +131,12 @@ async function main() {
 
     model.setTranslate(redBall.pos[X], redBall.pos[Y], redBall.pos[Z]).scale(0.5, 0.5, 0.5)
     drawPart(gl, ball, vp, model, RED, 100)
+
+    model.setTranslate(skyBall.pos[X], skyBall.pos[Y], skyBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    drawPart(gl, ball, vp, model, sky, 100)
+
+    model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    drawPart(gl, fadeBall, vp, model, 100)
   }
 
 
