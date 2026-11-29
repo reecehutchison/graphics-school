@@ -25,7 +25,11 @@ async function main() {
 
   const model = new Matrix4()
 
+  // balls
   const redBall = new Ball(1, -2, 0)
+  const balls = [redBall]
+
+  const magnet = [-0.45, -7.3, 0]
 
   const lowerArmColliders = [
     { type: "sphere", along: 0.5, pos: [0, 0, 0], radius: 0.4 },
@@ -39,7 +43,7 @@ async function main() {
     { type: "sphere", along: 1.0, pos: [0, 0, 0], radius: 0.3 },
     { type: "sphere", along: 1.8, pos: [0, 0, 0], radius: 0.3 },
     { type: "sphere", along: 2.6, pos: [0, 0, 0], radius: 0.3 },
-    { type: "sphere", along: 3.12, pos: [0, 0, 0], radius: 0.5 }
+    { type: "sphere", along: 2.9, pos: [0, 0, 0], radius: 0.34 }
   ]
 
   const colliders = [
@@ -64,6 +68,10 @@ async function main() {
       m.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, 4, 0).rotate(elbowAngle, 0, 0, 1).translate(0, s.along, 0)
       s.pos = [m.elements[12], m.elements[13], m.elements[14]]
     }
+    m.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, 4, 0).rotate(elbowAngle, 0, 0, 1).translate(0, 3.74, 0)
+    magnet[X] = m.elements[12]
+    magnet[Y] = m.elements[13]
+    magnet[Z] = m.elements[14]
   }
 
   function draw() {
@@ -163,12 +171,40 @@ async function main() {
     if (key == "f") { cam.far = Math.max(cam.far - 2, cam.near + 0.1) }
     if (key == "g") { cam.far += 2 }
 
+    if (key == " ") {
+      const heldBall = balls.find((b) => b.held)
+      if (heldBall) {
+        heldBall.held = false
+
+        const back = upperArmColliders[upperArmColliders.length - 1].pos
+        const dir = [magnet[X] - back[X], magnet[Y] - back[Y], magnet[Z] - back[Z]]
+        const len = Math.hypot(dir[X], dir[Y], dir[Z])
+
+        const SPEED = 0.4
+        for (let a = 0; a < 3; a++) {
+          heldBall.vel[a] = dir[a] / len * SPEED
+        }
+      } else {
+        let nearest = null
+        let nearestDist = 7
+        for (const b of balls) {
+          const d = Math.hypot(b.pos[X] - magnet[X], b.pos[Y] - magnet[Y], b.pos[Z] - magnet[Z])
+          if (d < nearestDist) {
+            nearest = b
+            nearestDist = d
+          }
+        }
+        if (nearest) { nearest.held = true }
+      }
+      ev.preventDefault()
+    }
+
     if (key.startsWith("arrow")) { ev.preventDefault() }
   }
 
   function tick() {
     updateCraneColliders()
-    simulateFrame([redBall], colliders)
+    simulateFrame(balls, colliders, magnet)
     draw()
     requestAnimationFrame(tick)
   }
@@ -184,15 +220,24 @@ class Ball {
   constructor(x, y, z) {
     this.pos = [x, y, z]
     this.vel = [0, 0, 0]
+    this.held = false
   }
 }
 
 /**
  * @param {[Ball]} balls
  * @param {{axis: number, value: number, stay: "above" | "below"}[]} colliders
+ * @param {number[]} magnet
  */
-function simulateFrame(balls, colliders) {
+function simulateFrame(balls, colliders, magnet) {
   for (const ball of balls) {
+    if (ball.held) {
+    for (let a = 0; a < 3; a++) {
+      ball.pos[a] += (magnet[a] - ball.pos[a]) * 0.05
+    }
+    continue
+  }
+
     checkCollisions(ball, colliders)
     
     // gravity
