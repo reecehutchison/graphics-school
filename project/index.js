@@ -20,7 +20,6 @@ async function main() {
   }
   const fadeBall = makeShape(gl, fadeSphere)
 
-
   const [sky, blue] = await Promise.all([
     loadTexture(gl, "resources/sky.jpg"),
     loadTexture(gl, "resources/blueflower.jpg")
@@ -133,7 +132,7 @@ async function main() {
     drawPart(gl, ball, vp, model, RED, 100)
 
     model.setTranslate(skyBall.pos[X], skyBall.pos[Y], skyBall.pos[Z]).scale(0.5, 0.5, 0.5)
-    drawPart(gl, ball, vp, model, sky, 100)
+    drawPart(gl, ball, vp, model, sky, 0)
 
     model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).scale(0.5, 0.5, 0.5)
     drawPart(gl, fadeBall, vp, model, 100)
@@ -196,7 +195,7 @@ async function main() {
         const dir = [magnet[X] - back[X], magnet[Y] - back[Y], magnet[Z] - back[Z]]
         const len = Math.hypot(dir[X], dir[Y], dir[Z])
 
-        const SPEED = 0.4
+        const SPEED = 1.5
         for (let a = 0; a < 3; a++) {
           heldBall.vel[a] = dir[a] / len * SPEED
         }
