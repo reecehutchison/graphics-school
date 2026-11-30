@@ -4,7 +4,11 @@ const Z = 2
 
 async function main() {
   const { gl } = setupWebGL()
-  addLight(gl, [0, 10, 10], WHITE)
+  addLight(gl, [0, 10, 10], [0.7, 0.7, 0.7])
+  addLight(gl, [-10.5, -13.5, -10.5], RED, 0.15)
+  addLight(gl, [-14.2, -6, -10.5], GREEN, 0.1)
+  addLight(gl, [-10.5, -7, -14.2], BLUE, 0.1)
+  
 
   let room = cube()
   room.normals = room.normals.map((n) => -n)
@@ -19,10 +23,14 @@ async function main() {
     fadeSphere.colors.push(t, 1 - t, 0.5, 1)
   }
   const fadeBall = makeShape(gl, fadeSphere)
+  const tree = makeShape(gl, cone(30))
+  const treeLight = makeShape(gl, cone(6))
 
-  const [sky, blue] = await Promise.all([
+  const [sky, blue, redO, blueO] = await Promise.all([
     loadTexture(gl, "resources/sky.jpg"),
-    loadTexture(gl, "resources/blueflower.jpg")
+    loadTexture(gl, "resources/blueflower.jpg"),
+    loadTexture(gl, "resources/red-ornament.png"),
+    loadTexture(gl, "resources/blue-ornament.png")
   ])
 
   const cam = { eye: [13, 11, 13], at: [0, 0, 0], yaw: -0.785, fov: 60, near: 0.1, far: 50, pitch: 1.38 }
@@ -36,35 +44,49 @@ async function main() {
   const redBall = new Ball(1, -2, 0)
   const skyBall = new Ball(-4, -4, 3)
   const gradBall = new Ball(3, 4, 5)
+  const redOrnament = new Ball(-12.15, -8, -11.5)
+  redOrnament.vel = [0.04, 0, 0.07]
+  const blueOrnament = new Ball(-11.75, -5, -13)
+  let ornamentsFallen = false
   const balls = [redBall, skyBall, gradBall]
 
   const magnet = [-0.45, -7.3, 0]
 
   const lowerArmColliders = [
-    { type: "sphere", along: 0.5, pos: [0, 0, 0], radius: 0.4 },
-    { type: "sphere", along: 1.5, pos: [0, 0, 0], radius: 0.4 },
-    { type: "sphere", along: 2.5, pos: [0, 0, 0], radius: 0.4 },
-    { type: "sphere", along: 3.5, pos: [0, 0, 0], radius: 0.4 }
+    { type: "sphere", along: 0.5, pos: [0, 0, 0], radius: 0.4, object: "crane", hit: false },
+    { type: "sphere", along: 1.5, pos: [0, 0, 0], radius: 0.4, object: "crane", hit: false },
+    { type: "sphere", along: 2.5, pos: [0, 0, 0], radius: 0.4, object: "crane", hit: false },
+    { type: "sphere", along: 3.5, pos: [0, 0, 0], radius: 0.4, object: "crane", hit: false }
   ]
 
   const upperArmColliders = [
-    { type: "sphere", along: 0.2, pos: [0, 0, 0], radius: 0.35 },
-    { type: "sphere", along: 1.0, pos: [0, 0, 0], radius: 0.3 },
-    { type: "sphere", along: 1.8, pos: [0, 0, 0], radius: 0.3 },
-    { type: "sphere", along: 2.6, pos: [0, 0, 0], radius: 0.3 },
-    { type: "sphere", along: 2.9, pos: [0, 0, 0], radius: 0.34 }
+    { type: "sphere", along: 0.2, pos: [0, 0, 0], radius: 0.35, object: "crane", hit: false },
+    { type: "sphere", along: 1.0, pos: [0, 0, 0], radius: 0.3, object: "crane", hit: false },
+    { type: "sphere", along: 1.8, pos: [0, 0, 0], radius: 0.3, object: "crane", hit: false },
+    { type: "sphere", along: 2.6, pos: [0, 0, 0], radius: 0.3, object: "crane", hit: false },
+    { type: "sphere", along: 2.9, pos: [0, 0, 0], radius: 0.34, object: "crane", hit: false }
+  ]
+
+  const treeColiders = [
+    { type: "sphere", pos: [-13, -13.5, -13], radius: 0.8, object: "tree", hit: false },
+    { type: "sphere", pos: [-13, -11, -13], radius: 1.8, object: "tree", hit: false },
+    { type: "sphere", pos: [-13, -8.5, -13], radius: 1.4, object: "tree", hit: false },
+    { type: "sphere", pos: [-13, -6, -13], radius: 1.0, object: "tree", hit: false },
+    { type: "sphere", pos: [-13, -3.5, -13], radius: 0.6, object: "tree", hit: false },
+    { type: "sphere", pos: [-13, -1.5, -13], radius: 0.3, object: "tree", hit: false }
   ]
 
   const colliders = [
-    { type: "plane", axis: Y, value: -15, stay: "above" },
-    { type: "plane", axis: Y, value: 15, stay: "below" },
-    { type: "plane", axis: X, value: -15, stay: "above" },
-    { type: "plane", axis: X, value: 15, stay: "below" },
-    { type: "plane", axis: Z, value: -15, stay: "above" },
-    { type: "plane", axis: Z, value: 15, stay: "below" },
-    { type: "sphere", pos: [0, -15, 0], radius: 1.5 },
+    { type: "plane", axis: Y, value: -15, stay: "above", object: "floor", hit: false },
+    { type: "plane", axis: Y, value: 15, stay: "below", object: "ceiling", hit: false },
+    { type: "plane", axis: X, value: -15, stay: "above", object: "leftWall", hit: false },
+    { type: "plane", axis: X, value: 15, stay: "below", object: "rightWall", hit: false },
+    { type: "plane", axis: Z, value: -15, stay: "above", object: "backWall", hit: false },
+    { type: "plane", axis: Z, value: 15, stay: "below", object: "frontWall", hit: false },
+    { type: "sphere", pos: [0, -15, 0], radius: 1.5, object: "crane", hit: false },
     ...lowerArmColliders,
-    ...upperArmColliders
+    ...upperArmColliders,
+    ...treeColiders
   ]
 
   function updateCraneColliders() {
@@ -81,6 +103,18 @@ async function main() {
     magnet[X] = m.elements[12]
     magnet[Y] = m.elements[13]
     magnet[Z] = m.elements[14]
+  }
+
+  const treeLights = []
+  const lightColors = [RED, GREEN, BLUE]
+  for (let i = 0; i < 30; i++) {
+    const y = -11.5 + i * 0.33
+    const r = -y / 6 + 0.05
+    const angle = i * 2.4
+    treeLights.push({
+      pos: [-13 + r * Math.cos(angle), y, -13 + r * Math.sin(angle)],
+      color: lightColors[i % 3]
+    })
   }
 
   function draw() {
@@ -136,6 +170,23 @@ async function main() {
 
     model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).scale(0.5, 0.5, 0.5)
     drawPart(gl, fadeBall, vp, model, 100)
+
+    model.setTranslate(-13, -6, -13).scale(2, 6, 2)
+    drawPart(gl, tree, vp, model, [0.05, 0.35, 0.12, 1])
+
+    model.setTranslate(-13, -15, -13).scale(0.8, 3, 0.8)
+    drawPart(gl, tube, vp, model, [0.55, 0.3, 0.1, 1])
+
+    model.setTranslate(redOrnament.pos[X], redOrnament.pos[Y], redOrnament.pos[Z]).scale(0.5, 0.5, 0.5)
+    drawPart(gl, ball, vp, model, redO, 100)
+
+    model.setTranslate(blueOrnament.pos[X], blueOrnament.pos[Y], blueOrnament.pos[Z]).scale(0.5, 0.5, 0.5)
+    drawPart(gl, ball, vp, model, blueO, 100)
+
+    for (const light of treeLights) {
+      model.setTranslate(light.pos[X], light.pos[Y], light.pos[Z]).scale(0.15, 0.15, 0.15)
+      drawPart(gl, treeLight, vp, model, light.color)
+    }
   }
 
 
@@ -195,13 +246,13 @@ async function main() {
         const dir = [magnet[X] - back[X], magnet[Y] - back[Y], magnet[Z] - back[Z]]
         const len = Math.hypot(dir[X], dir[Y], dir[Z])
 
-        const SPEED = 1.5
+        const SPEED = 1.0
         for (let a = 0; a < 3; a++) {
           heldBall.vel[a] = dir[a] / len * SPEED
         }
       } else {
         let nearest = null
-        let nearestDist = 7
+        let nearestDist = 10
         for (const b of balls) {
           const d = Math.hypot(b.pos[X] - magnet[X], b.pos[Y] - magnet[Y], b.pos[Z] - magnet[Z])
           if (d < nearestDist) {
@@ -220,6 +271,15 @@ async function main() {
   function tick() {
     updateCraneColliders()
     simulateFrame(balls, colliders, magnet)
+    if (!ornamentsFallen) {
+      for (const c of colliders) {
+        if (c.object == "tree" && c.hit) {
+          balls.push(redOrnament, blueOrnament)
+          ornamentsFallen = true
+          break
+        }
+      }
+    }
     draw()
     requestAnimationFrame(tick)
   }
@@ -282,10 +342,12 @@ function checkCollisions(ball, colliders) {
       if (c.stay == "above" && ball.pos[a] - 0.5 <= c.value) {
         ball.pos[a] = c.value + 0.5
         ball.vel[a] *= -0.8
+        c.hit = true
       }
       if (c.stay == "below" && ball.pos[a] + 0.5 >= c.value) {
         ball.pos[a] = c.value - 0.5
         ball.vel[a] *= -0.8
+        c.hit = true
       }
     }
 
@@ -296,6 +358,8 @@ function checkCollisions(ball, colliders) {
       const minDist = 0.5 + c.radius
 
       if (dist < minDist && dist > 0) {
+        c.hit = true
+
         // snap ball outside sphere
         const n = [d[X] / dist, d[Y] / dist, d[Z] / dist]
 
@@ -309,6 +373,7 @@ function checkCollisions(ball, colliders) {
           for (let a = 0; a < 3; a++) {
             ball.vel[a] -= 1.8 * vDotN * n[a]
           }
+          c.hit = true
         }
       }
     }

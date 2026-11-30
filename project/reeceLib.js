@@ -26,6 +26,7 @@ const FS_3D = `
   uniform int u_NumLights;
   uniform vec3 u_LightPositions[${MAX_LIGHTS}];
   uniform vec3 u_LightColors[${MAX_LIGHTS}];
+  uniform float u_LightFades[${MAX_LIGHTS}];
   uniform vec3 u_AmbientLight;
   uniform vec3 u_EyePosition;
   uniform float u_Shininess;
@@ -42,7 +43,10 @@ const FS_3D = `
     vec3 color = u_AmbientLight * base.rgb;
     for (int i = 0; i < ${MAX_LIGHTS}; i++) {
       if (i >= u_NumLights) { break; }
-      vec3 toLight = normalize(u_LightPositions[i] - v_Position);
+      vec3 lightVec = u_LightPositions[i] - v_Position;
+      vec3 toLight = normalize(lightVec);
+      float d = length(lightVec);
+      float fade = 1.0 / (1.0 + u_LightFades[i] * d * d);
       float nDotL = max(dot(toLight, normal), 0.0);
       vec3 diffuse = base.rgb * nDotL;
       vec3 specular = vec3(0.0);
@@ -50,7 +54,7 @@ const FS_3D = `
         vec3 reflected = reflect(-toLight, normal);
         specular = vec3(pow(max(dot(reflected, toEye), 0.0), u_Shininess));
       }
-      color += u_LightColors[i] * (diffuse + specular);
+      color += u_LightColors[i] * (diffuse + specular) * fade;
     }
     gl_FragColor = vec4(color, base.a);
   }
@@ -78,6 +82,7 @@ function setupWebGL() {
     u_NumLights: getUniform(gl, "u_NumLights"),
     u_LightPositions: getUniform(gl, "u_LightPositions"),
     u_LightColors: getUniform(gl, "u_LightColors"),
+    u_LightFades: getUniform(gl, "u_LightFades"),
     u_AmbientLight: getUniform(gl, "u_AmbientLight"),
     u_EyePosition: getUniform(gl, "u_EyePosition"),
     u_Shininess: getUniform(gl, "u_Shininess")
@@ -114,11 +119,12 @@ function getUniform(gl, name) {
  * @param {WebGLRenderingContext} gl
  * @param {number[]} position [x, y, z]
  * @param {number[]} color e.g. WHITE, RED
- * @returns {{position: number[], color: number[]}} change .position / .color any time
+ * @param {number} [fade] 0 = reaches everywhere, bigger = dies off faster with distance (try 0.05 - 0.5)
+ * @returns {{position: number[], color: number[], fade: number}} change .position / .color / .fade any time
  */
-function addLight(gl, position, color) {
+function addLight(gl, position, color, fade = 0) {
   if (gl.lights.length >= MAX_LIGHTS) { throw new Error(`Only ${MAX_LIGHTS} lights allowed`) }
-  const light = { position, color }
+  const light = { position, color, fade }
   gl.lights.push(light)
   return light
 }
@@ -135,13 +141,15 @@ function lightOff(gl) {
  * @param {number[]} eye camera position
  */
 function sendLights(gl, eye) {
-  const { u_NumLights, u_LightPositions, u_LightColors, u_AmbientLight, u_EyePosition } = gl.loc
+  const { u_NumLights, u_LightPositions, u_LightColors, u_LightFades, u_AmbientLight, u_EyePosition } = gl.loc
   const positions = gl.lights.flatMap((light) => light.position.slice(0, 3))
   const colors = gl.lights.flatMap((light) => light.color.slice(0, 3))
+  const fades = gl.lights.map((light) => light.fade)
   gl.uniform1i(u_NumLights, gl.lightsOff ? 0 : gl.lights.length)
   if (gl.lights.length > 0) {
     gl.uniform3fv(u_LightPositions, positions)
     gl.uniform3fv(u_LightColors, colors)
+    gl.uniform1fv(u_LightFades, fades)
   }
   gl.uniform3fv(u_AmbientLight, gl.lightsOff ? [1, 1, 1] : [0.3, 0.3, 0.3])
   gl.uniform3fv(u_EyePosition, eye)
