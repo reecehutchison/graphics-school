@@ -72,7 +72,7 @@ async function main() {
 
   // 3. camera: the keys change these, then draw() again
   //   yaw = which way the camera faces (0 = looking down -z, into the screen), at gets worked out from it
-  const cam = { eye: [0, 2, 10], at: [0, 0, 0], yaw: 0, fov: 30, near: 1, far: 30 }
+  const cam = { eye: [0, 2, 10], at: [0, 0, 0], yaw: 0, pitch: 0.2, fov: 30, near: 1, far: 30 }
 
   // 4. background (sky) + depth test (closest thing wins, not last drawn)
   gl.clearColor(0.45, 0.95, 1.0, 1.0)
@@ -84,7 +84,7 @@ async function main() {
   // 5. draw the whole scene, call again whenever something changes
   function draw() {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    cam.at = [cam.eye[0] + Math.sin(cam.yaw), cam.eye[1] - 0.2, cam.eye[2] - Math.cos(cam.yaw)]
+    cam.at = [cam.eye[0] + Math.sin(cam.yaw), cam.eye[1] - cam.pitch, cam.eye[2] - Math.cos(cam.yaw)]
     const vp = viewProjMatrix(gl, cam)
 
     model.setTranslate(0, -1, -1.5).scale(6, 0.01, 4)
@@ -123,6 +123,7 @@ async function main() {
   //   = / - = fov   n / m = near   f / g = far
   const STEP = 0.3
   const TURN = 0.05
+  const PITCH_STEP = 0.1
   document.onkeydown = (ev) => {
     const key = ev.key.toLowerCase()
     const forward = [Math.sin(cam.yaw), -Math.cos(cam.yaw)]
@@ -136,6 +137,8 @@ async function main() {
     if (key == "arrowdown") { cam.eye[1] -= STEP }
     if (key == "arrowleft") { cam.yaw -= TURN }
     if (key == "arrowright") { cam.yaw += TURN }
+    if (key == "q") { cam.pitch += PITCH_STEP }
+    if (key == "e") { cam.pitch -= PITCH_STEP }
 
     if (key == "=") { cam.fov = Math.min(cam.fov + 1, 170) }
     if (key == "-") { cam.fov = Math.max(cam.fov - 1, 1) }

@@ -91,6 +91,7 @@ function setupWebGL() {
 
   gl.lights = []
   gl.lightsOff = false
+  gl.ambient = [0.3, 0.3, 0.3]
 
   return { canvas, gl }
 }
@@ -138,6 +139,14 @@ function lightOff(gl) {
 
 /**
  * @param {WebGLRenderingContext} gl
+ * @param {number} amount how bright unlit sides are, 0 = black, 1 = full (default 0.3)
+ */
+function setAmbient(gl, amount) {
+  gl.ambient = [amount, amount, amount]
+}
+
+/**
+ * @param {WebGLRenderingContext} gl
  * @param {number[]} eye camera position
  */
 function sendLights(gl, eye) {
@@ -151,7 +160,7 @@ function sendLights(gl, eye) {
     gl.uniform3fv(u_LightColors, colors)
     gl.uniform1fv(u_LightFades, fades)
   }
-  gl.uniform3fv(u_AmbientLight, gl.lightsOff ? [1, 1, 1] : [0.3, 0.3, 0.3])
+  gl.uniform3fv(u_AmbientLight, gl.lightsOff ? [1, 1, 1] : gl.ambient)
   gl.uniform3fv(u_EyePosition, eye)
 }
 
@@ -477,6 +486,44 @@ function cone(n) {
     indices.push(centre, centre + 1 + k, centre + 2 + k)
   }
   return { vertices, normals, texCoords, indices, faces: [3 * n, 3 * n] }
+}
+
+/**
+ * square base, tip on top, fits in -1..1
+ * faces: front, right, back, left, bottom
+ */
+function pyramid() {
+  return {
+    vertices: [
+      -1, -1, 1,    1, -1, 1,    0, 1, 0,
+       1, -1, 1,    1, -1, -1,   0, 1, 0,
+       1, -1, -1,  -1, -1, -1,   0, 1, 0,
+      -1, -1, -1,  -1, -1, 1,    0, 1, 0,
+      -1, -1, 1,    1, -1, 1,    1, -1, -1,   -1, -1, -1
+    ],
+    normals: [
+       0, 1, 2,     0, 1, 2,     0, 1, 2,
+       2, 1, 0,     2, 1, 0,     2, 1, 0,
+       0, 1, -2,    0, 1, -2,    0, 1, -2,
+      -2, 1, 0,    -2, 1, 0,    -2, 1, 0,
+       0, -1, 0,    0, -1, 0,    0, -1, 0,    0, -1, 0
+    ],
+    texCoords: [
+      0, 0,   1, 0,   0.5, 1,
+      0, 0,   1, 0,   0.5, 1,
+      0, 0,   1, 0,   0.5, 1,
+      0, 0,   1, 0,   0.5, 1,
+      0, 1,   1, 1,   1, 0,   0, 0
+    ],
+    indices: [
+      0, 1, 2,
+      3, 4, 5,
+      6, 7, 8,
+      9, 10, 11,
+      12, 13, 14,   12, 14, 15
+    ],
+    faces: [3, 3, 3, 3, 6]
+  }
 }
 
 const RED     = [1.0, 0.0, 0.0, 1.0]
