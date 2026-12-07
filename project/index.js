@@ -128,6 +128,11 @@ async function main() {
 
   const windowCollider = { type: "sphere", pos: [-15, -4, 3], radius: 2.5, object: "window", hit: false }
 
+  // EXPLAIN #3 - the collider list
+  // - the 6 planes are the room walls
+  // - everything else is built from invisible spheres: tree, light, target, painting, clock, window
+  // - each one has an object name and a hit flag
+  // - some are just bumpers (tree, fixture), some are triggers for secrets
   const colliders = [
     { type: "plane", axis: Y, value: -15, stay: "above", object: "floor", hit: false },
     { type: "plane", axis: Y, value: 15, stay: "below", object: "ceiling", hit: false },
@@ -148,6 +153,11 @@ async function main() {
     windowCollider
   ]
 
+  // EXPLAIN #4 - the crane can hit balls
+  // - the arm is a chain of spheres placed along each arm piece
+  // - uses the SAME translate/rotate chain as drawing the arm, so they follow it
+  // - elements[12..14] of the matrix = where that point ended up in the world
+  // - the magnet position comes from the same chain, at the tip
   function updateCraneColliders() {
     const m = new Matrix4()
     for (const s of lowerArmColliders) {
@@ -206,6 +216,11 @@ async function main() {
     model.setTranslate(0, -14, 0).scale(0.5, 0.5, 0.5).rotate(baseAngle, 0, 1, 0).rotate(90, 1, 0, 0).rotate(tiltAngle, 0, 1, 0)
     drawPart(gl, tube, vp, model, GREY)
 
+    // EXPLAIN #8 - the crane hierarchy
+    // - each piece starts with its parent's transforms, then adds its own
+    // - base rotate -> lower arm tilt -> move up 4 -> elbow rotate -> upper arm
+    // - so turning the base moves everything above it
+    // - painting and clock hands use the same trick: move to a pivot, rotate, move back
     model.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, 2, 0.25).scale(0.3, 2, 0.1)
     drawPart(gl, box, vp, model, BLUE)
 
@@ -387,6 +402,11 @@ async function main() {
     if (key == "f") { cam.far = Math.max(cam.far - 2, cam.near + 0.1) }
     if (key == "g") { cam.far += 2 }
 
+    // EXPLAIN #5 - grab and throw (space)
+    // - not holding anything: grab the closest ball within 10 units of the magnet
+    // - holding a ball: let go and throw it the way the upper arm points
+    // - direction = magnet minus back of the arm, divided by its length (just the direction)
+    // - times SPEED (0.7), just enough to reach the roof straight up
     if (key == " ") {
       const heldBall = balls.find((b) => b.held)
       if (heldBall) {
@@ -424,6 +444,12 @@ async function main() {
   function tick() {
     updateCraneColliders()
     simulateFrame(balls, colliders, magnet)
+    // EXPLAIN #6 - secrets
+    // - each secret checks if its collider got hit (c.hit from #2)
+    // - if so: push its hidden ball into balls, so physics takes over
+    // - a flag (like targetHit) makes it only happen once
+    // - each also changes something: target goes green, painting tilts, clock spins, window goes night
+    // - balls found = balls.length - 3 (the 3 we started with)
     if (!ornamentsFallen) {
       for (const c of colliders) {
         if (c.object == "tree" && c.hit) {
@@ -433,6 +459,11 @@ async function main() {
         }
       }
     }
+    // EXPLAIN #7 - the light bulb
+    // - the white light sits inside the bulb, bulb normals are flipped so it looks lit
+    // - hit the bulb or the roof around it and it drops as a ball
+    // - light.position = bulbBall.pos is the same array, so the light follows the ball
+    // - light gets dimmer + ambient drops = room goes dark
     if (!bulbFallen && (bulbCollider.hit || ceilingColliders.some((c) => c.hit))) {
       colliders.splice(colliders.indexOf(bulbCollider), 1)
       for (const c of ceilingColliders) {
@@ -490,6 +521,11 @@ class Ball {
   }
 }
 
+// EXPLAIN #1 - how balls move every tick
+// - every ball has a pos and a vel (just [x, y, z] arrays)
+// - each frame: check collisions, add gravity (vel y -= 0.01), then pos += vel
+// - on the floor, friction slows x/z by 2% so balls stop rolling eventually
+// - rolling: spin angle = distance moved / radius, turned into degrees
 /**
  * @param {[Ball]} balls
  * @param {{axis: number, value: number, stay: "above" | "below"}[]} colliders
@@ -528,6 +564,12 @@ function simulateFrame(balls, colliders, magnet) {
    * @param {Ball} ball
    * @param {Object[]} colliders
    */
+// EXPLAIN #2 - collisions
+// - two kinds of colliders: planes (walls/floor/ceiling) and spheres (everything else)
+// - plane: if the ball's edge passed it, push it back and flip that speed (keep 80%)
+// - sphere: if centres are closer than both radii, push the ball out along the line between them
+// - bounce = flip the part of the velocity going into the sphere
+// - any hit sets c.hit = true, that's what triggers the secrets later
 function checkCollisions(ball, colliders) {
   for (const c of colliders) {
     if (c.type == "plane") {
