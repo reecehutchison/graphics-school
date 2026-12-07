@@ -6,6 +6,7 @@
   <title>Reece Project</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 16px; }
+    p { margin: 0 0 8px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; font-size: 14px; }
     .group { display: flex; align-items: center; gap: 6px; }
     kbd {
@@ -17,7 +18,8 @@
 </head>
 <body onload="main()">
   <p>Reece Hutchison, final project</p>
-  <canvas id="webgl" width="800" height="600"></canvas>
+  <p>Use the crane to grab balls and throw them around the room. Some things in the room are hiding secret balls, shoot the balls to find more! ~ balls found: <span id="found">0</span> / 7</p>
+  <canvas id="webgl" width="1850" height="880"></canvas>
   <div class="controls">
     <div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div>
     <div class="group"><kbd>↑</kbd><kbd>↓</kbd> camera up / down</div>
@@ -29,6 +31,7 @@
     <div class="group"><kbd>Z</kbd><kbd>X</kbd> spin base</div>
     <div class="group"><kbd>C</kbd><kbd>V</kbd> lower arm</div>
     <div class="group"><kbd>B</kbd><kbd>N</kbd> upper arm</div>
+    <div class="group"><kbd>Space</kbd> grab / throw</div>
   </div>
   <script src="./lib/webgl-utils.js"></script>
   <script src="./lib/webgl-debug.js"></script>

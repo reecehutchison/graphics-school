@@ -4,7 +4,7 @@ const Z = 2
 
 async function main() {
   const { gl } = setupWebGL()
-  addLight(gl, [0, 10, 10], [0.7, 0.7, 0.7])
+  const bulbLight = addLight(gl, [0, 10.9, 0], [0.7, 0.7, 0.7])
   addLight(gl, [-10.5, -13.5, -10.5], RED, 0.15)
   addLight(gl, [-14.2, -6, -10.5], GREEN, 0.1)
   addLight(gl, [-10.5, -7, -14.2], BLUE, 0.1)
@@ -14,8 +14,11 @@ async function main() {
   room.normals = room.normals.map((n) => -n)
   room = makeShape(gl, room)
   const box = makeShape(gl, cube())
-  const tube = makeShape(gl, cylinder(30))
+  const tube = makeShape(gl, cylinder(30))  
   const ball = makeShape(gl, sphere(30))
+  let bulb = sphere(30)
+  bulb.normals = bulb.normals.map((n) => -n)
+  bulb = makeShape(gl, bulb)
   const fadeSphere = sphere(30)
   fadeSphere.colors = []
   for (let i = 0; i < fadeSphere.vertices.length; i += 3) {
@@ -23,14 +26,24 @@ async function main() {
     fadeSphere.colors.push(t, 1 - t, 0.5, 1)
   }
   const fadeBall = makeShape(gl, fadeSphere)
+  const stripeSphere = sphere(30)
+  stripeSphere.colors = []
+  for (let i = 0; i <= 30; i++) {
+    const color = Math.floor(i / 5) % 2 == 0 ? WHITE : PURPLE
+    for (let j = 0; j <= 30; j++) {
+      stripeSphere.colors.push(...color)
+    }
+  }
+  const stripeBall = makeShape(gl, stripeSphere)
   const tree = makeShape(gl, cone(30))
   const treeLight = makeShape(gl, cone(6))
 
-  const [sky, blue, redO, blueO] = await Promise.all([
+  const [sky, blue, redO, blueO, mona] = await Promise.all([
     loadTexture(gl, "resources/sky.jpg"),
     loadTexture(gl, "resources/blueflower.jpg"),
     loadTexture(gl, "resources/red-ornament.png"),
-    loadTexture(gl, "resources/blue-ornament.png")
+    loadTexture(gl, "resources/blue-ornament.png"),
+    loadTexture(gl, "resources/mona-lisa.jpg")
   ])
 
   const cam = { eye: [13, 11, 13], at: [0, 0, 0], yaw: -0.785, fov: 60, near: 0.1, far: 50, pitch: 1.38 }
@@ -48,7 +61,19 @@ async function main() {
   redOrnament.vel = [0.04, 0, 0.07]
   const blueOrnament = new Ball(-11.75, -5, -13)
   let ornamentsFallen = false
+  const bulbBall = new Ball(0, 10.9, 0)
+  let bulbFallen = false
   const balls = [redBall, skyBall, gradBall]
+  const foundText = document.getElementById("found")
+  const prizeBall = new Ball(14.3, 0, 0)
+  let targetHit = false
+  const monaBall = new Ball(0, -2.5, -14.4)
+  let paintingHit = false
+  const cuckooBall = new Ball(0, -6.8, 12.3)
+  let clockHit = false
+  let clockTime = 0
+  const moonBall = new Ball(-14.3, -4, 3)
+  let windowHit = false
 
   const magnet = [-0.45, -7.3, 0]
 
@@ -76,6 +101,33 @@ async function main() {
     { type: "sphere", pos: [-13, -1.5, -13], radius: 0.3, object: "tree", hit: false }
   ]
 
+  const fixtureColliders = [
+    { type: "sphere", pos: [0, 14.9, 0], radius: 0.8, object: "fixture", hit: false },
+    { type: "sphere", pos: [0, 13.4, 0], radius: 0.2, object: "fixture", hit: false },
+    { type: "sphere", pos: [0, 11.7, 0], radius: 0.4, object: "fixture", hit: false }
+  ]
+
+  const bulbCollider = { type: "sphere", pos: [0, 10.9, 0], radius: 0.5, object: "bulb", hit: false }
+
+  const ceilingColliders = []
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4
+    ceilingColliders.push({ type: "sphere", pos: [2.5 * Math.cos(angle), 15, 2.5 * Math.sin(angle)], radius: 1, object: "bulb", hit: false })
+  }
+
+  const targetCollider = { type: "sphere", pos: [15, 0, 0], radius: 2, object: "target", hit: false }
+
+  const paintingCollider = { type: "sphere", pos: [0, 0, -15], radius: 2, object: "painting", hit: false }
+
+  const clockColliders = [
+    { type: "sphere", pos: [0, -14, 13.9], radius: 0.8, object: "clock", hit: false },
+    { type: "sphere", pos: [0, -12.3, 13.9], radius: 0.8, object: "clock", hit: false },
+    { type: "sphere", pos: [0, -10.6, 13.9], radius: 0.8, object: "clock", hit: false },
+    { type: "sphere", pos: [0, -7.8, 13.9], radius: 1, object: "clock", hit: false }
+  ]
+
+  const windowCollider = { type: "sphere", pos: [-15, -4, 3], radius: 2.5, object: "window", hit: false }
+
   const colliders = [
     { type: "plane", axis: Y, value: -15, stay: "above", object: "floor", hit: false },
     { type: "plane", axis: Y, value: 15, stay: "below", object: "ceiling", hit: false },
@@ -86,7 +138,14 @@ async function main() {
     { type: "sphere", pos: [0, -15, 0], radius: 1.5, object: "crane", hit: false },
     ...lowerArmColliders,
     ...upperArmColliders,
-    ...treeColiders
+    ...treeColiders,
+    ...fixtureColliders,
+    bulbCollider,
+    ...ceilingColliders,
+    targetCollider,
+    paintingCollider,
+    ...clockColliders,
+    windowCollider
   ]
 
   function updateCraneColliders() {
@@ -171,6 +230,85 @@ async function main() {
     model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).scale(0.5, 0.5, 0.5)
     drawPart(gl, fadeBall, vp, model, 100)
 
+    const ringColor = targetHit ? GREEN : RED
+
+    model.setTranslate(14.95, 0, 0).rotate(90, 0, 0, 1).scale(2, 0.05, 2)
+    drawPart(gl, tube, vp, model, ringColor)
+
+    model.setTranslate(14.9, 0, 0).rotate(90, 0, 0, 1).scale(1.5, 0.05, 1.5)
+    drawPart(gl, tube, vp, model, WHITE)
+
+    model.setTranslate(14.85, 0, 0).rotate(90, 0, 0, 1).scale(1, 0.05, 1)
+    drawPart(gl, tube, vp, model, ringColor)
+
+    model.setTranslate(14.8, 0, 0).rotate(90, 0, 0, 1).scale(0.5, 0.05, 0.5)
+    drawPart(gl, tube, vp, model, WHITE)
+
+    const tilt = paintingHit ? 20 : 0
+
+    model.setTranslate(0, 2.05, -14.95).rotate(tilt, 0, 0, 1).translate(0, -2.05, 0).scale(1.45, 2.05, 0.05)
+    drawPart(gl, box, vp, model, BLACK)
+
+    model.setTranslate(0, 2.05, -14.9).rotate(tilt, 0, 0, 1).translate(0, -2.05, 0).scale(1.2, 1.8, 0.05)
+    drawPart(gl, box, vp, model, mona, 0)
+
+    if (paintingHit) {
+      model.setTranslate(monaBall.pos[X], monaBall.pos[Y], monaBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      drawPart(gl, ball, vp, model, mona, 0)
+    }
+
+    const WOOD = [0.4, 0.22, 0.1, 1]
+
+    model.setTranslate(0, -12, 13.9).scale(1, 3, 0.6)
+    drawPart(gl, box, vp, model, WOOD)
+
+    model.setTranslate(0, -7.8, 13.9).scale(1.2, 1.2, 0.7)
+    drawPart(gl, box, vp, model, WOOD)
+
+    model.setTranslate(0, -7.8, 13.17).rotate(90, 1, 0, 0).scale(0.9, 0.03, 0.9)
+    drawPart(gl, tube, vp, model, WHITE)
+
+    model.setTranslate(0, -7.8, 13.12).rotate(clockTime * 2, 0, 0, 1).translate(0, 0.35, 0).scale(0.04, 0.35, 0.02)
+    drawPart(gl, box, vp, model, BLACK)
+
+    model.setTranslate(0, -7.8, 13.1).rotate(clockTime / 6, 0, 0, 1).translate(0, 0.22, 0).scale(0.06, 0.22, 0.02)
+    drawPart(gl, box, vp, model, BLACK)
+
+    const swing = 15 * Math.sin(clockTime * 0.05)
+
+    model.setTranslate(0, -9.3, 13.25).rotate(swing, 0, 0, 1).translate(0, -1.5, 0).scale(0.04, 1.5, 0.02)
+    drawPart(gl, box, vp, model, GREY)
+
+    model.setTranslate(0, -9.3, 13.25).rotate(swing, 0, 0, 1).translate(0, -3, 0).rotate(90, 1, 0, 0).scale(0.3, 0.03, 0.3)
+    drawPart(gl, tube, vp, model, YELLOW, 100)
+
+    model.setTranslate(-14.95, -4, 3).scale(0.05, 2.2, 2.7)
+    drawPart(gl, box, vp, model, WHITE)
+
+    model.setTranslate(-14.9, -4, 3).scale(0.05, 2, 2.5)
+    drawPart(gl, box, vp, model, windowHit ? [0.05, 0.05, 0.2, 1] : sky, 0)
+
+    model.setTranslate(-14.8, -4, 3).scale(0.05, 2, 0.08)
+    drawPart(gl, box, vp, model, WHITE)
+
+    model.setTranslate(-14.8, -4, 3).scale(0.05, 0.08, 2.5)
+    drawPart(gl, box, vp, model, WHITE)
+
+    if (windowHit) {
+      model.setTranslate(moonBall.pos[X], moonBall.pos[Y], moonBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      drawPart(gl, ball, vp, model, [0.85, 0.85, 0.8, 1], 0)
+    }
+
+    if (clockHit) {
+      model.setTranslate(cuckooBall.pos[X], cuckooBall.pos[Y], cuckooBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      drawPart(gl, ball, vp, model, YELLOW, 100)
+    }
+
+    if (targetHit) {
+      model.setTranslate(prizeBall.pos[X], prizeBall.pos[Y], prizeBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      drawPart(gl, stripeBall, vp, model, 100)
+    }
+
     model.setTranslate(-13, -6, -13).scale(2, 6, 2)
     drawPart(gl, tree, vp, model, [0.05, 0.35, 0.12, 1])
 
@@ -187,6 +325,18 @@ async function main() {
       model.setTranslate(light.pos[X], light.pos[Y], light.pos[Z]).scale(0.15, 0.15, 0.15)
       drawPart(gl, treeLight, vp, model, light.color)
     }
+
+    model.setTranslate(0, 14.9, 0).scale(0.8, 0.1, 0.8)
+    drawPart(gl, tube, vp, model, GREY)
+
+    model.setTranslate(0, 13.4, 0).scale(0.06, 1.4, 0.06)
+    drawPart(gl, tube, vp, model, BLACK)
+
+    model.setTranslate(0, 11.7, 0).scale(0.35, 0.3, 0.35)
+    drawPart(gl, tube, vp, model, GREY)
+
+    model.setTranslate(bulbBall.pos[X], bulbBall.pos[Y], bulbBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    drawPart(gl, bulb, vp, model, YELLOW, 0)
   }
 
 
@@ -246,7 +396,7 @@ async function main() {
         const dir = [magnet[X] - back[X], magnet[Y] - back[Y], magnet[Z] - back[Z]]
         const len = Math.hypot(dir[X], dir[Y], dir[Z])
 
-        const SPEED = 1.0
+        const SPEED = 0.7
         for (let a = 0; a < 3; a++) {
           heldBall.vel[a] = dir[a] / len * SPEED
         }
@@ -280,6 +430,42 @@ async function main() {
         }
       }
     }
+    if (!bulbFallen && (bulbCollider.hit || ceilingColliders.some((c) => c.hit))) {
+      colliders.splice(colliders.indexOf(bulbCollider), 1)
+      for (const c of ceilingColliders) {
+        colliders.splice(colliders.indexOf(c), 1)
+      }
+      balls.push(bulbBall)
+      bulbLight.position = bulbBall.pos
+      bulbLight.color = [0.2, 0.2, 0.15]
+      setAmbient(gl, 0.1)
+      bulbFallen = true
+    }
+    clockTime += clockHit ? 10 : 1
+    if (!clockHit && clockColliders.some((c) => c.hit)) {
+      cuckooBall.vel = [0, 0.15, -0.25]
+      balls.push(cuckooBall)
+      clockHit = true
+    }
+    if (!windowHit && windowCollider.hit) {
+      colliders.splice(colliders.indexOf(windowCollider), 1)
+      moonBall.vel = [0.25, 0.1, 0]
+      balls.push(moonBall)
+      windowHit = true
+    }
+    if (!paintingHit && paintingCollider.hit) {
+      colliders.splice(colliders.indexOf(paintingCollider), 1)
+      monaBall.vel = [0, 0.1, 0.15]
+      balls.push(monaBall)
+      paintingHit = true
+    }
+    if (!targetHit && targetCollider.hit) {
+      colliders.splice(colliders.indexOf(targetCollider), 1)
+      prizeBall.vel = [-0.3, 0.2, 0]
+      balls.push(prizeBall)
+      targetHit = true
+    }
+    foundText.textContent = balls.length - 3
     draw()
     requestAnimationFrame(tick)
   }
