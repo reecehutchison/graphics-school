@@ -221,13 +221,13 @@ async function main() {
     model.setTranslate(0, -14, 0).rotate(baseAngle, 0, 1, 0).rotate(tiltAngle, 0, 0, 1).translate(0, 4, 0).rotate(elbowAngle, 0, 0, 1).translate(0, 3.12, 0).scale(0.5, 0.12, 0.5)
     drawPart(gl, tube, vp, model, YELLOW)
 
-    model.setTranslate(redBall.pos[X], redBall.pos[Y], redBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(redBall.pos[X], redBall.pos[Y], redBall.pos[Z]).rotate(redBall.rollX, 1, 0, 0).rotate(redBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, ball, vp, model, RED, 100)
 
-    model.setTranslate(skyBall.pos[X], skyBall.pos[Y], skyBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(skyBall.pos[X], skyBall.pos[Y], skyBall.pos[Z]).rotate(skyBall.rollX, 1, 0, 0).rotate(skyBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, ball, vp, model, sky, 0)
 
-    model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(gradBall.pos[X], gradBall.pos[Y], gradBall.pos[Z]).rotate(gradBall.rollX, 1, 0, 0).rotate(gradBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, fadeBall, vp, model, 100)
 
     const ringColor = targetHit ? GREEN : RED
@@ -253,7 +253,7 @@ async function main() {
     drawPart(gl, box, vp, model, mona, 0)
 
     if (paintingHit) {
-      model.setTranslate(monaBall.pos[X], monaBall.pos[Y], monaBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      model.setTranslate(monaBall.pos[X], monaBall.pos[Y], monaBall.pos[Z]).rotate(monaBall.rollX, 1, 0, 0).rotate(monaBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
       drawPart(gl, ball, vp, model, mona, 0)
     }
 
@@ -295,17 +295,17 @@ async function main() {
     drawPart(gl, box, vp, model, WHITE)
 
     if (windowHit) {
-      model.setTranslate(moonBall.pos[X], moonBall.pos[Y], moonBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      model.setTranslate(moonBall.pos[X], moonBall.pos[Y], moonBall.pos[Z]).rotate(moonBall.rollX, 1, 0, 0).rotate(moonBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
       drawPart(gl, ball, vp, model, [0.85, 0.85, 0.8, 1], 0)
     }
 
     if (clockHit) {
-      model.setTranslate(cuckooBall.pos[X], cuckooBall.pos[Y], cuckooBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      model.setTranslate(cuckooBall.pos[X], cuckooBall.pos[Y], cuckooBall.pos[Z]).rotate(cuckooBall.rollX, 1, 0, 0).rotate(cuckooBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
       drawPart(gl, ball, vp, model, YELLOW, 100)
     }
 
     if (targetHit) {
-      model.setTranslate(prizeBall.pos[X], prizeBall.pos[Y], prizeBall.pos[Z]).scale(0.5, 0.5, 0.5)
+      model.setTranslate(prizeBall.pos[X], prizeBall.pos[Y], prizeBall.pos[Z]).rotate(prizeBall.rollX, 1, 0, 0).rotate(prizeBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
       drawPart(gl, stripeBall, vp, model, 100)
     }
 
@@ -315,10 +315,10 @@ async function main() {
     model.setTranslate(-13, -15, -13).scale(0.8, 3, 0.8)
     drawPart(gl, tube, vp, model, [0.55, 0.3, 0.1, 1])
 
-    model.setTranslate(redOrnament.pos[X], redOrnament.pos[Y], redOrnament.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(redOrnament.pos[X], redOrnament.pos[Y], redOrnament.pos[Z]).rotate(redOrnament.rollX, 1, 0, 0).rotate(redOrnament.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, ball, vp, model, redO, 100)
 
-    model.setTranslate(blueOrnament.pos[X], blueOrnament.pos[Y], blueOrnament.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(blueOrnament.pos[X], blueOrnament.pos[Y], blueOrnament.pos[Z]).rotate(blueOrnament.rollX, 1, 0, 0).rotate(blueOrnament.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, ball, vp, model, blueO, 100)
 
     for (const light of treeLights) {
@@ -335,7 +335,7 @@ async function main() {
     model.setTranslate(0, 11.7, 0).scale(0.35, 0.3, 0.35)
     drawPart(gl, tube, vp, model, GREY)
 
-    model.setTranslate(bulbBall.pos[X], bulbBall.pos[Y], bulbBall.pos[Z]).scale(0.5, 0.5, 0.5)
+    model.setTranslate(bulbBall.pos[X], bulbBall.pos[Y], bulbBall.pos[Z]).rotate(bulbBall.rollX, 1, 0, 0).rotate(bulbBall.rollZ, 0, 0, 1).scale(0.5, 0.5, 0.5)
     drawPart(gl, bulb, vp, model, YELLOW, 0)
   }
 
@@ -392,15 +392,18 @@ async function main() {
       if (heldBall) {
         heldBall.held = false
 
+        // aim along the upper arm: from its back end to the magnet
         const back = upperArmColliders[upperArmColliders.length - 1].pos
         const dir = [magnet[X] - back[X], magnet[Y] - back[Y], magnet[Z] - back[Z]]
-        const len = Math.hypot(dir[X], dir[Y], dir[Z])
+        const len = Math.hypot(dir[X], dir[Y], dir[Z]) 
 
+        // normalize the direction, then scale it to the throw speed
         const SPEED = 0.7
         for (let a = 0; a < 3; a++) {
           heldBall.vel[a] = dir[a] / len * SPEED
         }
       } else {
+        // grab: pick the closest ball within 10 units of the magnet
         let nearest = null
         let nearestDist = 10
         for (const b of balls) {
@@ -482,6 +485,8 @@ class Ball {
     this.pos = [x, y, z]
     this.vel = [0, 0, 0]
     this.held = false
+    this.rollX = 0
+    this.rollZ = 0
   }
 }
 
@@ -508,6 +513,8 @@ function simulateFrame(balls, colliders, magnet) {
     if (ball.pos[Y] <= -14.5) {
       ball.vel[X] *= 0.98
       ball.vel[Z] *= 0.98
+      ball.rollZ -= ball.vel[X] / 0.5 * 180 / Math.PI
+      ball.rollX += ball.vel[Z] / 0.5 * 180 / Math.PI
     }
 
     // apply velocity
@@ -524,12 +531,15 @@ function simulateFrame(balls, colliders, magnet) {
 function checkCollisions(ball, colliders) {
   for (const c of colliders) {
     if (c.type == "plane") {
+      // 0.5 = ball radius
       const a = c.axis
+      // went through the plane? put it back, bounce, lose a bit of speed
       if (c.stay == "above" && ball.pos[a] - 0.5 <= c.value) {
         ball.pos[a] = c.value + 0.5
         ball.vel[a] *= -0.8
         c.hit = true
       }
+      // same but from the other side
       if (c.stay == "below" && ball.pos[a] + 0.5 >= c.value) {
         ball.pos[a] = c.value - 0.5
         ball.vel[a] *= -0.8
@@ -554,6 +564,7 @@ function checkCollisions(ball, colliders) {
         }
 
         // bounce off
+        // negative = moving into it
         const vDotN = ball.vel[X] * n[X] + ball.vel[Y] * n[Y] + ball.vel[Z] * n[Z]
         if (vDotN < 0) {
           for (let a = 0; a < 3; a++) {
